@@ -26,6 +26,7 @@ class HPMA115S0Component : public PollingComponent, public uart::UARTDevice {
   }
 
   void setup() override;
+  void loop() override;
   void dump_config() override;
   float get_setup_priority() const override;
   void update() override;
@@ -64,14 +65,27 @@ class HPMA115S0Component : public PollingComponent, public uart::UARTDevice {
   int setupTries = 0;
   uint8_t adjustment_coefficient_ = 100;
 
+  // Non-blocking autosend frame parser (fed from loop()).
+  static constexpr size_t AUTOSEND_MAX_FRAME_LEN = 30;
+  uint8_t autosend_buf_[4 + AUTOSEND_MAX_FRAME_LEN];
+  size_t autosend_pos_ = 0;
+  size_t autosend_total_len_ = 0;
+  float autosend_p25_ = NAN;
+  float autosend_p10_ = NAN;
+  bool autosend_fresh_ = false;
+  uint8_t autosend_detect_count_ = 0;
+  uint32_t autosend_good_frames_ = 0;
+  uint32_t autosend_bad_frames_ = 0;
+
   int comWait(bool start, int minDataToRead);
   void flush_input_();
   bool read_ack_(int *status_code);
   void publish_adjustment_coefficient_();
   bool wait_for_data_(size_t min_data, uint32_t timeout_ms);
-  bool read_autosend_values_(float *p25, float *p10, float *p4, float *p1);
+  bool feed_autosend_byte_(uint8_t byte);
+  bool take_autosend_values_(float *p25, float *p10, float *p4, float *p1);
+  bool wait_autosend_frame_(uint32_t timeout_ms);
   bool read_values(float *p25, float *p10, float *p4, float *p1);
-  uint16_t calculate_autosend_checksum_(uint8_t len_msb, uint8_t len_lsb, const uint8_t *frame, size_t frame_len_without_checksum) const;
   float calcAQI2_5() const;
   float calcAQI10() const;
 };
